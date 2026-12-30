@@ -6,7 +6,14 @@ Detects lung opacities (pneumonia) on chest X-rays and draws a bounding box arou
 
 **Final Kaggle score: 0.1702** (stage 2 test set, late submission).
 
-Everything lives in one notebook: [`rsna-pneumonia-detection-challenge/nb1.ipynb`](rsna-pneumonia-detection-challenge/nb1.ipynb).
+**Main notebook: [`nb1.ipynb`](rsna-pneumonia-detection-challenge/nb1.ipynb).** All the work happens here, run locally on an Apple M3 Pro:
+data exploration, preprocessing, every training experiment (augmentation comparisons, YOLOv8n), evaluation with the
+competition metric, the classifier filter, and the submission post-processing.
+
+[`yolov8m_kaggle.ipynb`](rsna-pneumonia-detection-challenge/yolov8m_kaggle.ipynb) comes after all of that. It's the same
+pipeline with the same settings, with the only change being a stronger model: YOLOv8m instead of YOLOv8n, and YOLOv8s-cls instead of YOLOv8n-cls.
+It runs on Kaggle because local GPU power was limited (about 5.6 min per epoch for even the smallest model), and Kaggle's free GPU trained YOLOv8m in 5.4 h.
+That's why the best model and the final score come from this notebook, even though `nb1.ipynb` is the main one.
 
 ## Pipeline
 
@@ -25,14 +32,16 @@ Everything lives in one notebook: [`rsna-pneumonia-detection-challenge/nb1.ipynb
 |---|---|---|---|
 | YOLOv8n, 50% data, no augmentation | 0.096 | | |
 | YOLOv8n, 50% data, X-ray augmentation | 0.125 | 0.194 | |
-| YOLOv8n, full data, X-ray augmentation | 0.134 | 0.197 | 0.129 |
+| YOLOv8n, full data, X-ray augmentation | 0.134 | 0.197 | 0.129 (with classifier filter) |
 | + boxes shrunk to 87.5%, lower threshold | | | 0.1654 |
-| **YOLOv8m, same settings + shrunk boxes, lower threshold (final submission)** | 0.141 | | **0.1702** |
+| YOLOv8m, full data, X-ray augmentation | 0.141 | 0.208 | |
+| **+ boxes shrunk to 87.5%, lower threshold (final submission)** | | | **0.1702** |
 
 The main findings:
 - **Augmentation mostly fights overfitting.** Without it the model overfits from about epoch 11.
 - **The Kaggle test score is much lower than val.** The training labels were mostly read by one doctor, while the test set
-  was labelled by three, including a radiologist. Post-processing (thresholds, box size) helped most on the test set; a bigger model helped only slightly, and a classifier filter not at all.
+  was labelled by three, including a radiologist. Post-processing (thresholds, box size) helped most on the test set; a bigger model helped only slightly, and a classifier filter not at all
+  (val 0.208 → 0.210 for YOLOv8m, and slightly worse on the mini-test).
 - **View position is a strong shortcut feature.** 38% of AP films show pneumonia, against 9% of PA films, because AP is used for patients too sick to stand.
 
 ## Setup
@@ -55,7 +64,8 @@ The notebook expects `stage_2_train_images/`, `stage_2_test_images/`, `stage_2_t
 `stage_2_detailed_class_info.csv` next to `nb1.ipynb`, and it should be run from that folder. Generated files
 (`data/`, `runs/`) are created there too.
 
-Trained on an Apple M3 Pro (`device="mps"`). On an NVIDIA GPU use `device=0`. The YOLOv8m model was trained on a Kaggle GPU.
+`nb1.ipynb` was run on an Apple M3 Pro (`device="mps"`); on an NVIDIA GPU use `device=0`. Because local GPU power was limited, the YOLOv8m model
+was trained in `yolov8m_kaggle.ipynb` on a Kaggle GPU. That notebook reads the data from `/kaggle/input` and needs the competition dataset attached, a GPU accelerator and internet turned on.
 
 ## Repository layout
 
@@ -63,7 +73,8 @@ Trained on an Apple M3 Pro (`device="mps"`). On an NVIDIA GPU use `device=0`. Th
 pneumonia-obj-detection/
 ├── README.md
 └── rsna-pneumonia-detection-challenge/
-    └── nb1.ipynb        # the full pipeline
+    ├── nb1.ipynb              # main notebook: full pipeline and all experiments (local)
+    └── yolov8m_kaggle.ipynb   # final run, same pipeline with a stronger model (Kaggle GPU)
 ```
 
 The dataset, generated PNGs, training runs and model weights are not included; they're too large for git.
